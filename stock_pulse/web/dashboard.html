@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StockPulse — Portfolio Performance, Comparison &amp; Data Chat</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --card: #ffffff;
+      --text: #162033;
+      --muted: #5b6b84;
+      --border: #e2e8f0;
+      --accent: #1d4ed8;
+      --accent-soft: #eff6ff;
+      --green: #15803d;
+      --red: #b91c1c;
+      --amber: #b45309;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    header h1 { margin: 0; font-size: 20px; }
+    .meta-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 13px; }
+    .badge {
+      background: var(--accent-soft);
+      color: var(--accent);
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 1fr 380px;
+      gap: 20px;
+      max-width: 1440px;
+      margin: 20px auto;
+      padding: 0 20px 32px;
+    }
+    @media (max-width: 1080px) { .layout { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 18px;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 16px; }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    @media (max-width: 720px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .kpi-label { font-size: 12px; color: var(--muted); }
+    .kpi-val { font-size: 22px; font-weight: 700; margin-top: 4px; }
+    .pos { color: var(--green); }
+    .neg { color: var(--red); }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+    input[type="text"], select, textarea {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 13px;
+      font-family: inherit;
+    }
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.secondary { background: #e2e8f0; color: var(--text); }
+    button.approve { background: var(--green); }
+    button.reject { background: var(--red); }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
+    .grid-2 { display: grid; grid-template-columns: 1.5fr 1fr; gap: 16px; }
+    @media (max-width: 820px) { .grid-2 { grid-template-columns: 1fr; } }
+    .chat-panel {
+      position: sticky;
+      top: 16px;
+      display: flex;
+      flex-direction: column;
+      height: calc(100vh - 108px);
+    }
+    .chat-log {
+      flex: 1;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      background: #fafcff;
+      margin-bottom: 10px;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    .msg { margin-bottom: 10px; padding: 8px 10px; border-radius: 8px; white-space: pre-wrap; }
+    .msg.user { background: var(--accent-soft); margin-left: 24px; }
+    .msg.bot { background: #fff; border: 1px solid var(--border); margin-right: 12px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+    .chip {
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: #eef2ff;
+      color: var(--accent);
+      cursor: pointer;
+      border: none;
+    }
+    .hitl-box {
+      background: #fffbeb;
+      border: 1px solid #f59e0b;
+      border-radius: 8px;
+      padding: 10px;
+      margin-top: 8px;
+      font-size: 12px;
+    }
+    .disclaimer { font-size: 11px; color: var(--muted); margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>StockPulse Portfolio &amp; Comparison Dashboard</h1>
+      <div class="disclaimer">Educational analysis only — not financial, investment, or tax advice.</div>
+    </div>
+    <div class="meta-bar">
+      <label>User ID: <input id="userIdInput" type="text" value="demo_investor" style="width:130px" /></label>
+      <button class="secondary" onclick="refreshAll()">Refresh</button>
+      <span id="finopsBadge" class="badge">FinOps Today: $0.0000 | Month: $0.0000</span>
+    </div>
+  </header>
+
+  <div class="layout">
+    <main>
+      <section class="kpi-grid">
+        <div class="kpi"><div class="kpi-label">Total Portfolio Value</div><div id="kpiValue" class="kpi-val">$0.00</div></div>
+        <div class="kpi"><div class="kpi-label">Total Cost Basis</div><div id="kpiCost" class="kpi-val">$0.00</div></div>
+        <div class="kpi"><div class="kpi-label">Unrealized P&amp;L</div><div id="kpiPnl" class="kpi-val">$0.00</div></div>
+        <div class="kpi"><div class="kpi-label">Risk Tolerance</div><div id="kpiRisk" class="kpi-val">Moderate</div></div>
+      </section>
+
+      <section class="card">
+        <h2>Stock Performance Comparison (Normalized Return %)</h2>
+        <div class="row">
+          <input id="compareTickers" type="text" value="AAPL,MSFT,NVDA" style="flex:1; min-width:180px" placeholder="Tickers e.g. AAPL,MSFT,NVDA" />
+          <select id="comparePeriod">
+            <option value="5d">5 Days</option>
+            <option value="1mo" selected>1 Month</option>
+            <option value="3mo">3 Months</option>
+            <option value="6mo">6 Months</option>
+            <option value="1y">1 Year</option>
+          </select>
+          <button onclick="loadComparison()">Compare</button>
+        </div>
+        <canvas id="compareChart" height="110"></canvas>
+        <table id="compareTable" style="margin-top:12px">
+          <thead><tr><th>Ticker</th><th>Latest Price</th><th>Period Return</th><th>Ann. Volatility</th><th>Range (Low - High)</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </section>
+
+      <section class="card">
+        <h2>Tracked Holdings &amp; Sector Allocation</h2>
+        <div class="grid-2">
+          <div>
+            <table id="holdingsTable">
+              <thead><tr><th>Ticker</th><th>Shares</th><th>Avg Cost</th><th>Live Price</th><th>P&amp;L</th><th>Weight</th></tr></thead>
+              <tbody><tr><td colspan="6" style="color:var(--muted)">No holdings yet. Upload a CSV/JSON file below.</td></tr></tbody>
+            </table>
+            <div id="warningsBox" style="margin-top:10px; font-size:12px; color:var(--amber)"></div>
+          </div>
+          <div>
+            <canvas id="sectorChart" height="190"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Upload Investment Details (CSV / JSON)</h2>
+        <div class="row">
+          <input id="uploadFile" type="file" accept=".csv,.json" />
+          <label style="font-size:12px"><input id="replaceToggle" type="checkbox" /> Replace existing holdings</label>
+          <button onclick="uploadPortfolioFile()">Upload &amp; Validate</button>
+          <button class="secondary" onclick="loadSampleCsv()">Load Sample CSV</button>
+        </div>
+        <textarea id="rawCsvInput" rows="3" style="width:100%" placeholder="Or paste CSV: ticker,shares,avg_cost,sector&#10;AAPL,10,185.00,Technology"></textarea>
+        <div id="uploadHitlArea"></div>
+      </section>
+    </main>
+
+    <aside class="card chat-panel">
+      <h2>Chat With Your Portfolio Data</h2>
+      <div class="chips">
+        <button class="chip" onclick="sendQuickPrompt('Analyze my portfolio concentration and risk')">Analyze Portfolio</button>
+        <button class="chip" onclick="sendQuickPrompt('Compare my selected tickers')">Compare Selected</button>
+        <button class="chip" onclick="sendQuickPrompt('Is JNJ a good fit for my portfolio?')">Check JNJ Fit</button>
+        <button class="chip" onclick="sendQuickPrompt('Generate my pre-market portfolio summary')">Pre-Market Digest</button>
+      </div>
+      <div id="chatLog" class="chat-log">
+        <div class="msg bot">Ask about live stock prices, compare tickers, review uploaded holdings, or check if a stock fits your portfolio.</div>
+      </div>
+      <div class="row" style="margin-bottom:0">
+        <input id="chatInput" type="text" style="flex:1" placeholder="Ask against your portfolio & charts..." onkeydown="if(event.key==='Enter') sendChat()" />
+        <button onclick="sendChat()">Send</button>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    const sessionId = "dash_" + Math.random().toString(36).slice(2, 10);
+    let compareChart = null;
+    let sectorChart = null;
+
+    function getUserId() { return document.getElementById("userIdInput").value.trim() || "demo_investor"; }
+    function getActiveTickers() {
+      return document.getElementById("compareTickers").value.split(",").map(s => s.trim().toUpperCase()).filter(Boolean);
+    }
+
+    async function refreshPortfolio() {
+      const res = await fetch(`/api/portfolio/${encodeURIComponent(getUserId())}`);
+      const data = await res.json();
+      const fin = data.finops || { daily: { cost_usd: 0 }, monthly: { cost_usd: 0 } };
+      document.getElementById("finopsBadge").textContent =
+        `FinOps Today: $${(fin.daily.cost_usd || 0).toFixed(4)} | Month: $${(fin.monthly.cost_usd || 0).toFixed(4)}`;
+
+      const a = data.analysis;
+      document.getElementById("kpiRisk").textContent =
+        (data.risk_profile?.risk_tolerance || "moderate").replace(/^./, c => c.toUpperCase());
+
+      const tbody = document.querySelector("#holdingsTable tbody");
+      const warnBox = document.getElementById("warningsBox");
+      if (!a || !a.holdings || !a.holdings.length) {
+        document.getElementById("kpiValue").textContent = "$0.00";
+        document.getElementById("kpiCost").textContent = "$0.00";
+        document.getElementById("kpiPnl").textContent = "$0.00";
+        tbody.innerHTML = '<tr><td colspan="6" style="color:var(--muted)">No holdings yet. Upload a CSV/JSON portfolio below.</td></tr>';
+        warnBox.textContent = "";
+        return;
+      }
+
+      document.getElementById("kpiValue").textContent = `$${a.total_market_value.toLocaleString(undefined, {minimumFractionDigits:2})}`;
+      document.getElementById("kpiCost").textContent = `$${a.total_cost_basis.toLocaleString(undefined, {minimumFractionDigits:2})}`;
+      const pnlEl = document.getElementById("kpiPnl");
+      pnlEl.textContent = `${a.total_unrealized_pnl >= 0 ? "+" : ""}$${a.total_unrealized_pnl.toFixed(2)} (${a.total_unrealized_pnl_pct.toFixed(2)}%)`;
+      pnlEl.className = "kpi-val " + (a.total_unrealized_pnl >= 0 ? "pos" : "neg");
+
+      tbody.innerHTML = a.holdings.map(h => `
+        <tr>
+          <td><strong>${h.ticker}</strong><br><span style="font-size:11px;color:var(--muted)">${h.sector}</span></td>
+          <td>${h.shares}</td>
+          <td>$${h.avg_cost.toFixed(2)}</td>
+          <td>$${(h.current_price || 0).toFixed(2)}</td>
+          <td class="${(h.unrealized_pnl || 0) >= 0 ? "pos" : "neg"}">${(h.unrealized_pnl || 0) >= 0 ? "+" : ""}$${(h.unrealized_pnl || 0).toFixed(2)} (${(h.unrealized_pnl_pct || 0).toFixed(1)}%)</td>
+          <td>${(h.weight_pct || 0).toFixed(1)}%</td>
+        </tr>
+      `).join("");
+
+      warnBox.innerHTML = (a.concentration_warnings || []).map(w => `<div>Warning: ${w}</div>`).join("");
+
+      const labels = Object.keys(a.sector_weights_pct || {});
+      const vals = Object.values(a.sector_weights_pct || {});
+      if (sectorChart) sectorChart.destroy();
+      sectorChart = new Chart(document.getElementById("sectorChart"), {
+        type: "doughnut",
+        data: { labels, datasets: [{ data: vals, backgroundColor: ["#2563eb","#0ea5e9","#16a34a","#f59e0b","#8b5cf6","#ec4899"] }] },
+        options: { plugins: { legend: { position: "bottom" } } }
+      });
+    }
+
+    async function loadComparison() {
+      const tickers = getActiveTickers().join(",");
+      const period = document.getElementById("comparePeriod").value;
+      const res = await fetch(`/api/compare?tickers=${encodeURIComponent(tickers)}&period=${encodeURIComponent(period)}`);
+      const data = await res.json();
+      const tbody = document.querySelector("#compareTable tbody");
+      if (data.status !== "OK") {
+        tbody.innerHTML = `<tr><td colspan="5" class="neg">${data.message || "Comparison failed"}</td></tr>`;
+        return;
+      }
+      const colors = ["#2563eb", "#16a34a", "#dc2626", "#9333ea", "#ea580c"];
+      const labels = data.comparisons[0].points.map(p => p.date);
+      const datasets = data.comparisons.map((c, idx) => ({
+        label: c.ticker,
+        data: c.points.map(p => p.normalized_return_pct),
+        borderColor: colors[idx % colors.length],
+        tension: 0.25,
+        fill: false
+      }));
+      if (compareChart) compareChart.destroy();
+      compareChart = new Chart(document.getElementById("compareChart"), {
+        type: "line",
+        data: { labels, datasets },
+        options: {
+          responsive: true,
+          scales: { y: { ticks: { callback: v => v + "%" } } }
+        }
+      });
+
+      tbody.innerHTML = data.comparisons.map(c => `
+        <tr>
+          <td><strong>${c.ticker}</strong></td>
+          <td>$${c.latest_price.toFixed(2)}</td>
+          <td class="${c.period_return_pct >= 0 ? "pos" : "neg"}">${c.period_return_pct >= 0 ? "+" : ""}${c.period_return_pct.toFixed(2)}%</td>
+          <td>${c.annualized_volatility_pct.toFixed(1)}%</td>
+          <td>$${c.period_low.toFixed(2)} - $${c.period_high.toFixed(2)}</td>
+        </tr>
+      `).join("");
+    }
+
+    function loadSampleCsv() {
+      document.getElementById("rawCsvInput").value =
+        "ticker,shares,avg_cost,sector\nAAPL,15,190.00,Technology\nMSFT,8,395.00,Technology\nJPM,12,210.00,Financial Services\nJNJ,10,152.00,Healthcare";
+    }
+
+    async function uploadPortfolioFile() {
+      const form = new FormData();
+      form.append("user_id", getUserId());
+      form.append("replace_existing", document.getElementById("replaceToggle").checked ? "true" : "false");
+      const fileInput = document.getElementById("uploadFile");
+      if (fileInput.files.length > 0) {
+        form.append("file", fileInput.files[0]);
+      } else {
+        form.append("raw_content", document.getElementById("rawCsvInput").value);
+        form.append("file_format", document.getElementById("rawCsvInput").value.trim().startsWith("[") ? "json" : "csv");
+      }
+      const res = await fetch("/portfolio/upload", { method: "POST", body: form });
+      const data = await res.json();
+      const area = document.getElementById("uploadHitlArea");
+      if (data.status === "PENDING_CONFIRMATION") {
+        area.innerHTML = `
+          <div class="hitl-box">
+            <strong>Human-in-the-Loop Confirmation Required (${data.confirmation_token})</strong><br/>
+            ${data.action_summary}<br/><br/>
+            <button class="approve" onclick="resolveHitl('${data.confirmation_token}', 'approve', 'uploadHitlArea')">Approve Import</button>
+            <button class="reject" onclick="resolveHitl('${data.confirmation_token}', 'reject', 'uploadHitlArea')">Reject</button>
+          </div>`;
+      } else {
+        area.innerHTML = `<div class="hitl-box">${data.message || JSON.stringify(data)}</div>`;
+      }
+    }
+
+    async function resolveHitl(token, decision, targetId) {
+      const res = await fetch("/api/hitl/confirm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirmation_token: token, decision })
+      });
+      const data = await res.json();
+      if (targetId) {
+        document.getElementById(targetId).innerHTML = `<div class="hitl-box">Status: <strong>${data.status}</strong></div>`;
+      }
+      appendMsg("bot", `HITL ${token} -> ${data.status}`);
+      await refreshPortfolio();
+    }
+
+    function appendMsg(role, text, hitlPayload) {
+      const log = document.getElementById("chatLog");
+      const div = document.createElement("div");
+      div.className = "msg " + role;
+      div.textContent = text;
+      if (hitlPayload && hitlPayload.status === "PENDING_CONFIRMATION") {
+        const box = document.createElement("div");
+        box.className = "hitl-box";
+        box.innerHTML = `
+          <strong>Confirm ${hitlPayload.confirmation_token}</strong><br/>
+          ${hitlPayload.action_summary}<br/><br/>
+          <button class="approve" onclick="resolveHitl('${hitlPayload.confirmation_token}', 'approve')">Approve</button>
+          <button class="reject" onclick="resolveHitl('${hitlPayload.confirmation_token}', 'reject')">Reject</button>
+        `;
+        div.appendChild(box);
+      }
+      log.appendChild(div);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    function sendQuickPrompt(prompt) {
+      document.getElementById("chatInput").value = prompt;
+      sendChat();
+    }
+
+    async function sendChat() {
+      const input = document.getElementById("chatInput");
+      const message = input.value.trim();
+      if (!message) return;
+      input.value = "";
+      appendMsg("user", message);
+
+      const res = await fetch("/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          user_id: getUserId(),
+          session_id: sessionId,
+          message,
+          active_tickers: getActiveTickers(),
+          active_period: document.getElementById("comparePeriod").value
+        })
+      });
+      const data = await res.json();
+      appendMsg("bot", data.reply || "No reply", data.tool_payload);
+      await refreshPortfolio();
+    }
+
+    function refreshAll() { refreshPortfolio(); loadComparison(); }
+    refreshAll();
+  </script>
+</body>
+</html>

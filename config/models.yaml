@@ -1,0 +1,42 @@
+# Strategic 3-tier Gemini 4 Model Routing & FinOps Pricing Configuration
+# Update model IDs or token pricing here without modifying Python code.
+
+tiers:
+  fast:
+    model_id: "gemini-4-hydrogen"
+    env_override: "GEMINI_FAST_MODEL"
+    temperature: 0.2
+    max_output_tokens: 2048
+    pricing_usd_per_1m:
+      input: 1.50
+      output: 7.50
+      cached_input: 0.075
+  balanced:
+    model_id: "gemini-4-neon"
+    env_override: "GEMINI_BALANCED_MODEL"
+    temperature: 0.2
+    max_output_tokens: 3072
+    pricing_usd_per_1m:
+      input: 3.00
+      output: 15.00
+      cached_input: 0.15
+  reasoning:
+    model_id: "gemini-4-carbon"
+    env_override: "GEMINI_REASONING_MODEL"
+    temperature: 0.3
+    max_output_tokens: 4096
+    pricing_usd_per_1m:
+      input: 4.00
+      output: 20.00
+      cached_input: 0.20
+
+agent_routing:
+  portfolio_coordinator: "fast"
+  market_data_agent: "fast"
+  portfolio_manager_agent: "fast"
+  portfolio_advisor_agent: "reasoning"
+  digest_data_collector: "fast"
+  digest_synthesizer: "reasoning"
+  digest_dispatcher: "fast"
+  history_compactor: "fast"
+  self_evaluator: "balanced"

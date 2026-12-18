@@ -1,0 +1,73 @@
+app:
+  name: "stock-pulse-agent"
+  version: "1.0.0"
+  default_env: "local"
+  default_user_id: "demo_investor"
+  server:
+    host: "0.0.0.0"
+    port: 8080
+
+market:
+  exchange: "NYSE/NASDAQ"
+  timezone: "America/New_York"
+  data_mode: "live" # "live" or "mock"
+  request_timeout_seconds: 10.0
+  news_max_items: 5
+  default_history_period: "1mo"
+  supported_periods:
+    - "5d"
+    - "1mo"
+    - "3mo"
+    - "6mo"
+    - "1y"
+  google_news_rss_url_template: "https://news.google.com/rss/search?q={ticker}+stock&hl=en-US&gl=US&ceid=US:en"
+  schedule:
+    pre_market_cron: "30 8 * * 1-5"
+    post_close_cron: "15 16 * * 1-5"
+    pre_market_label: "pre_market"
+    post_close_label: "post_close"
+
+storage:
+  sqlite_db_path: "data/stock_pulse.db"
+  adk_session_db_url: "sqlite+aiosqlite:///data/adk_sessions.db"
+  firestore_collections:
+    portfolios: "stock_pulse_portfolios"
+    digests: "stock_pulse_digests"
+    memories: "stock_pulse_memories"
+    finops_usage: "stock_pulse_finops_usage"
+    pending_actions: "stock_pulse_pending_actions"
+
+memory:
+  compaction:
+    enabled: true
+    compaction_interval: 6
+    overlap_size: 2
+    max_history_messages: 12
+    max_estimated_tokens: 6000
+    summary_max_chars: 1200
+  async_consolidation:
+    enabled: true
+    max_insights_per_user: 50
+
+notifications:
+  default_channel: "dry_run" # "dry_run", "smtp", or "webhook"
+  smtp:
+    host: "smtp.gmail.com"
+    port: 587
+    use_tls: true
+    from_address: "noreply@stockpulse.local"
+
+secrets:
+  secret_names:
+    google_api_key: "STOCK_PULSE_GOOGLE_API_KEY"
+    smtp_username: "STOCK_PULSE_SMTP_USERNAME"
+    smtp_password: "STOCK_PULSE_SMTP_PASSWORD"
+    digest_webhook_url: "STOCK_PULSE_DIGEST_WEBHOOK_URL"
+    scheduler_auth_token: "STOCK_PULSE_SCHEDULER_AUTH_TOKEN"
+
+observability:
+  service_name: "stock-pulse-agent"
+  log_level: "INFO"
+  enable_tracing: true
+  console_span_export: false
+  otlp_endpoint_env: "OTEL_EXPORTER_OTLP_ENDPOINT"

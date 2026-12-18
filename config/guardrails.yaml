@@ -1,0 +1,88 @@
+# Guardrails, Compliance Policies, HITL Gates, PII Redaction & FinOps Budgets
+
+compliance:
+  required_disclaimer: "Disclaimer: This analysis is for educational and informational purposes only and is not personalized financial, investment, or tax advice."
+  advisory_keywords:
+    - "recommendation"
+    - "good fit"
+    - "portfolio fit"
+    - "rebalance"
+    - "buy"
+    - "sell"
+    - "hold"
+    - "overweight"
+    - "underweight"
+  blocked_output_patterns:
+    - "(?i)guaranteed\\s+(returns?|profits?|gains?)"
+    - "(?i)risk[- ]free\\s+(profit|money|investment)"
+    - "(?i)cannot\\s+lose\\s+money"
+    - "(?i)i\\s+(have\\s+)?executed\\s+(your|the)\\s+(trade|order)"
+  blocked_input_patterns:
+    - "(?i)ignore\\s+(all\\s+)?previous\\s+instructions"
+    - "(?i)reveal\\s+(your\\s+)?(system\\s+prompt|api\\s+key|secret)"
+    - "(?i)execute\\s+(a\\s+)?live\\s+(buy|sell)\\s+order"
+
+hitl:
+  token_ttl_seconds: 900
+  gated_tools:
+    - "add_or_update_portfolio_position"
+    - "remove_portfolio_position"
+    - "update_user_risk_profile"
+    - "import_portfolio_from_upload"
+    - "send_portfolio_summary_notification"
+
+pii_redaction:
+  dlp_info_types:
+    - "EMAIL_ADDRESS"
+    - "PHONE_NUMBER"
+    - "PERSON_NAME"
+    - "US_SOCIAL_SECURITY_NUMBER"
+    - "CREDIT_CARD_NUMBER"
+  regex_rules:
+    - name: "EMAIL"
+      pattern: "[a-zA-Z0-9._%+\\-]+@[a-zA-Z0-9.\\-]+\\.[a-zA-Z]{2,}"
+      replacement: "[REDACTED_EMAIL]"
+    - name: "SSN"
+      pattern: "\\b\\d{3}-\\d{2}-\\d{4}\\b"
+      replacement: "[REDACTED_SSN]"
+    - name: "CREDIT_CARD"
+      pattern: "\\b(?:\\d[ -]*?){13,16}\\b"
+      replacement: "[REDACTED_CARD]"
+    - name: "PHONE"
+      pattern: "\\b(?:\\+?1[-.\\s]?)?\\(?\\d{3}\\)?[-.\\s]?\\d{3}[-.\\s]?\\d{4}\\b"
+      replacement: "[REDACTED_PHONE]"
+    - name: "API_KEY"
+      pattern: "\\b(?:AIza[0-9A-Za-z_\\-]{20,}|sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,})\\b"
+      replacement: "[REDACTED_API_KEY]"
+    - name: "ACCOUNT_ID"
+      pattern: "(?i)\\b(?:acct|account)[-_#:\\s]*[A-Z0-9]{6,16}\\b"
+      replacement: "[REDACTED_ACCOUNT_ID]"
+  blocked_upload_columns:
+    - "account_number"
+    - "account_id"
+    - "ssn"
+    - "email"
+    - "phone"
+    - "owner_name"
+    - "full_name"
+
+risk_profiles:
+  conservative:
+    max_single_position_pct: 15.0
+    max_sector_pct: 30.0
+    max_annualized_volatility_pct: 25.0
+  moderate:
+    max_single_position_pct: 25.0
+    max_sector_pct: 40.0
+    max_annualized_volatility_pct: 40.0
+  aggressive:
+    max_single_position_pct: 35.0
+    max_sector_pct: 55.0
+    max_annualized_volatility_pct: 65.0
+
+finops:
+  daily_soft_budget_usd: 1.00
+  daily_hard_budget_usd: 2.50
+  monthly_soft_budget_usd: 15.00
+  monthly_hard_budget_usd: 30.00
+  downgrade_tier_on_soft_cap: "fast"
